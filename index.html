@@ -259,7 +259,9 @@ figcaption a[href*=openstreetmap]{display:inline-block;padding:8px 0}
 <main id="app" tabindex="-1"></main>
 <footer><div><span id="cpy">© Akash Ganga Jewellers</span><span><a href="#terms">Terms and Conditions</a></span></div><div class="soc" id="soc"></div></footer>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dm"></p><a class="btn" id="dgo" target="_blank" rel="noopener">Open WhatsApp</a><p class="note" id="dn" style="margin-top:14px"></p><button id="dx">Close</button></dialog>
-<script>{
+<script>(async()=>{
+// Drops and daily rates come from data/site.json, which the admin panel writes. If it can't load, the defaults below are used.
+const D=await fetch('data/site.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
 /* ================= EDIT HERE ================= */
 // Put a photo in images/ and name it against its frame. Empty frames show what belongs there.
 const IMAGES={'old-showroom':'images/old-showroom.jpg','now-showroom':'images/new-showroom.jpg',
@@ -302,7 +304,7 @@ const HERO_FILM={wide:'film/hero.mp4',phone:'film/hero-phone.mp4',still:'film/he
 const HERO_LIGHT=[];  // optional: the opening photograph again with the light moved, for a slow glint
 // Today's rates, in rupees PER GRAM: [today, yesterday]. Change these and the time every morning.
 // If the date in 'updated' is not today, the page says which day the rates are from. Delete sample:true once they are real.
-const RATES={updated:'2026-12-18T10:30:00+05:30',sample:true,gold24:[12700,12715],gold22:[11640,11655],gold18:[9525,9537],silver999:[146,145],silver925:[135,134]};
+const RATES=D&&D.rates?D.rates:{updated:'2026-12-18T10:30:00+05:30',sample:true,gold24:[12700,12715],gold22:[11640,11655],gold18:[9525,9537],silver999:[146,145],silver925:[135,134]};
 const OPEN=[10,20];  // showroom hours, 24-hour clock
 const METALS=[['gold24','Gold','24 carat','99.9% pure',10],['gold22','Gold','22 carat','91.6% pure',10],['gold18','Gold','18 carat','75% pure',10],['silver999','Silver','999','99.9% pure',1000],['silver925','Silver','925','92.5% pure',1000]];
 const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN'),inrh=n=>inr(n).replace('₹','<svg class="ru" viewBox="6.6 5.8 8.8 11.2" role="img" aria-label="₹"><path d="M7.2 6.4h7.6M7.2 9.3h7.6M7.2 6.4h2.2c3.9 0 3.9 5.5 0 5.5H7.2l5.4 4.6"/></svg>'),ist=(d,o)=>d.toLocaleString('en-GB',{timeZone:'Asia/Kolkata',...o}),dayOf=d=>ist(d,{year:'numeric',month:'2-digit',day:'2-digit'});
@@ -314,7 +316,7 @@ const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN'),inrh=n=>inr(n).replace(
 //   'next' = not launched yet: an empty outline in the month
 const FILMS={'film-nakshatra':'film/reel-nakshatra.mp4','film-dhruv':'film/reel-dhruv.mp4'};  // upright 9:16 reels, for example 'film-nakshatra':'film/nakshatra.mp4'
 // opens: the launch day. Before it, the page says the month is opening; from that day it shows Enquire now by itself.
-const DROPS=[
+const DROPS0=[
 {id:'january-2027',month:'January',year:'2027',opens:'2027-01-01',pieces:[
  ['Nakshatra','Collar','Seven points hung from one curve, the way constellations are joined by hand.','now'],
  ['','','','next'],
@@ -327,6 +329,7 @@ const DROPS=[
 // The story behind each piece: the designer's own words, exactly as she says them, by the piece's name in small letters.
 // Her reel stands beside it.   photo keys: piece-name and piece-name-2   reel key (in FILMS): film-name
 const STORIES={nakshatra:''};
+const DROPS=D&&D.drops?D.drops.map(d=>({id:d.id,month:d.month,year:String(d.year),opens:d.opens,example:!!d.example,pieces:d.pieces.map(p=>{const n=(p.name||'').trim(),k=n.toLowerCase();if(n){if(p.photo)IMAGES['piece-'+k]=p.photo;if(p.photo2)IMAGES['piece-'+k+'-2']=p.photo2;if(p.reel)FILMS['film-'+k]=p.reel;if(p.poster)IMAGES['film-'+k]=p.poster;if(p.story!=null)STORIES[k]=p.story}return[n,p.type||'',p.line||'',p.state||'next']})})):DROPS0;
 /* ============================================= */
 const $=i=>document.getElementById(i),low=s=>s.toLowerCase();
 const box=(k,l,c,x='')=>`<span class="box ${c}">${IMAGES[k]?`<img src="${IMAGES[k]}" alt="${l}">`:`<img class="cv on" data-k="${k}" src="${form(k)}" alt="" loading="lazy" decoding="async">${x}${ref(k)||`<em>${l}</em>`}`}</span>`;
@@ -334,11 +337,14 @@ const play='<svg class="pl" viewBox="0 0 54 54" fill="none" stroke="currentColor
 // each piece's film is an upright reel, 9:16; it plays with sound when tapped
 const reel=n=>{const k='film-'+low(n),l=`Reel: Radha Mittal on ${n}`,f=FILMS[k];return f?`<span class="box reel"><video src="${f}" ${IMAGES[k]?`poster="${IMAGES[k]}"`:''} preload="metadata" playsinline aria-label="${l}"></video><button class="rp" data-reel aria-label="Play the reel, Radha Mittal on ${n}">${play}</button></span>`:box(k,l,'reel',play)};
 const hd=(h,s)=>`<div class="hd"><h1>${h}</h1><p class="it">${s}</p></div>`;
-const note='<p class="note">Preview: piece names are samples, and December is only an example of a finished month. The photographs and reels are samples, to show how the pieces will look here.</p>';
+const note=D&&D.settings&&D.settings.previewNote===false?'':'<p class="note">Preview: piece names are samples, and December is only an example of a finished month. The photographs and reels are samples, to show how the pieces will look here.</p>';
 const names=d=>d.pieces.filter(p=>p[0]).map(p=>p[0]).join(', ').replace(/, ([^,]*)$/,' and $1');
 const SH=['arch','disc','pill'],NTH=['First','Second','Third'];
 const star='<svg class="star" viewBox="0 0 34 34" fill="none" stroke="currentColor" aria-hidden="true"><path d="M17 1c1 10 6 15 16 16-10 1-15 6-16 16-1-10-6-15-16-16C11 16 16 11 17 1z"/><circle cx="17" cy="17" r="2.4"/></svg>';
-const cur=DROPS.find(d=>d.pieces.some(p=>p[3]=='now'))||DROPS[0],ci=cur.pieces.findIndex(p=>p[3]=='now'),live1=cur.pieces[ci],soon=new Date()<new Date(cur.opens+'T00:00:00+05:30'),older=DROPS.filter(d=>d!=cur);
+// the month on show: the one with a live piece; otherwise the latest month that has opened; otherwise the next to open
+const T0=Date.now(),opened=d=>new Date(d.opens+'T00:00:00+05:30')<=T0,byOpen=[...DROPS].sort((a,b)=>a.opens<b.opens?1:-1);
+const cur=DROPS.find(d=>d.pieces.some(p=>p[3]=='now'))||byOpen.find(opened)||byOpen[byOpen.length-1]||DROPS[0],ci=cur.pieces.findIndex(p=>p[3]=='now'),live1=cur.pieces[ci],soon=new Date()<new Date(cur.opens+'T00:00:00+05:30'),older=byOpen.filter(d=>d!=cur&&d.opens<cur.opens);  // later months stay hidden until their turn
+
 // a piece: a photograph on either side, its name and button between them; then her words, with her reel beside them
 const duo=(d,i,id='')=>{const p=d.pieces[i],n=p&&low(p[0]),live=p&&p[3]!='sold'&&!(d==cur&&soon);return `<section class="duo" ${id}>${p?box('piece-'+n,p[0]+', photograph','arch live'):`<span class="mt arch">${star}</span>`}<div><p class="lab">${!p?'Now at the Atelier':p[3]=='sold'?d.month+' '+d.year:d==cur&&soon?`Opening ${d.month} ${d.year}`:p[3]=='now'?'Now at the Atelier':'Still available'}</p><h2>${p?p[0]:'Soon'}</h2><p class="ty">${p?`${p[1]}, silver, one of one`:'The last piece has gone home with someone. The next one opens here.'}</p>${p&&p[3]=='sold'?'<p class="sd">Sold</p>':`<button class="enq" ${live?`data-piece="${d.id},${i}"`:'disabled'}>Enquire now</button>`}</div>${p?box('piece-'+n+'-2',p[0]+', second photograph','arch live'):`<span class="mt arch">${star}</span>`}</section>`};
 const tale=p=>{const s=STORIES[low(p[0])];return `<section class="tale"><figure><p class="lab">The story behind ${p[0]}</p><blockquote class="${s?'':'wait'}">${s?s.split('\n').map(x=>`<p>${x}</p>`).join(''):`<p>Radha’s own words about ${p[0]} go here, just as she says them. Four or five sentences are enough: where the idea came from, what she changed along the way, and how she would wear it.</p>`}</blockquote><figcaption>Radha Mittal</figcaption></figure>${reel(p[0])}</section>`};
@@ -614,4 +620,4 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('dx').onclick=()=>$('dlg').close();addEventListener('hashchange',move);go();splash();
 // coming back through the browser's own Back button counts as a fresh visit
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-}</script></body></html>
+})()</script></body></html>

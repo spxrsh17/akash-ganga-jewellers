@@ -1,0 +1,98 @@
+{
+ "version": 1,
+ "updatedAt": "2026-12-23T19:30:00+05:30",
+ "settings": {
+  "previewNote": true
+ },
+ "rates": {
+  "updated": "2026-12-18T10:30:00+05:30",
+  "sample": true,
+  "gold24": [
+   12700,
+   12715
+  ],
+  "gold22": [
+   11640,
+   11655
+  ],
+  "gold18": [
+   9525,
+   9537
+  ],
+  "silver999": [
+   146,
+   145
+  ],
+  "silver925": [
+   135,
+   134
+  ]
+ },
+ "drops": [
+  {
+   "id": "january-2027",
+   "month": "January",
+   "year": "2027",
+   "opens": "2027-01-01",
+   "example": false,
+   "pieces": [
+    {
+     "name": "Nakshatra",
+     "type": "Collar",
+     "line": "Seven points hung from one curve, the way constellations are joined by hand.",
+     "state": "now",
+     "photo": "images/drops/nakshatra.jpg",
+     "photo2": "images/drops/nakshatra-2.jpg",
+     "reel": "film/reel-nakshatra.mp4",
+     "poster": "film/reel-nakshatra.jpg",
+     "story": ""
+    },
+    {
+     "name": "",
+     "type": "",
+     "line": "",
+     "state": "next"
+    },
+    {
+     "name": "",
+     "type": "",
+     "line": "",
+     "state": "next"
+    }
+   ]
+  },
+  {
+   "id": "december-2026",
+   "month": "December",
+   "year": "2026",
+   "opens": "2026-12-01",
+   "example": true,
+   "pieces": [
+    {
+     "name": "Dhruv",
+     "type": "Pendant",
+     "line": "",
+     "state": "sold",
+     "photo": "images/drops/dhruv.jpg",
+     "photo2": "images/drops/dhruv-2.jpg",
+     "reel": "film/reel-dhruv.mp4",
+     "poster": "film/reel-dhruv.jpg"
+    },
+    {
+     "name": "Boond",
+     "type": "Earrings",
+     "line": "",
+     "state": "sold",
+     "photo": "images/drops/boond.jpg"
+    },
+    {
+     "name": "Ghat",
+     "type": "Cuff",
+     "line": "",
+     "state": "sold",
+     "photo": "images/drops/ghat.jpg"
+    }
+   ]
+  }
+ ]
+}
