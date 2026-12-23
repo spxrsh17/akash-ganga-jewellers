@@ -1,1 +1,12 @@
-{"v":1,"logins":[]}
+{
+ "v": 1,
+ "logins": [
+  {
+   "id": "owner",
+   "name": "Sparsh",
+   "salt": "7/3YVdNjItRpYr2P+DuRgQ==",
+   "iv": "MMN+qUdOWivJ3XDj",
+   "ct": "JNeyGn5nIxys/DyzukFzxW6XSRzIEfHt3K6JrLPEuLnCEyh8wtoe9y8zisSbu9E2nsyWoX/FbfbyCHFH17FhTq8oFw+Uee9wseAFTworBcBmp5Swpmj9guRtDHk3iZy6clYSgz/duIzIE022FA=="
+  }
+ ]
+}
