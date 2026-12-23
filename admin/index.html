@@ -58,7 +58,7 @@ details.help ol{padding-left:18px;margin:10px 0 0}details.help li{margin-bottom:
 .rt .y{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rt .t{position:relative;max-width:190px}.rt .t input{padding-left:28px;font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
 .rt .t:before{content:'₹';position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--soft)}
-.rt .d{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}.up{color:var(--green)}.dn{color:var(--red)}
+.yd,.td{display:block;font-size:11px;color:var(--soft);margin-top:3px}.rt .td{display:none}.rt .d{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}.up{color:var(--green)}.dn{color:var(--red)}
 .stamp{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;margin-bottom:16px}
 .stamp h3{font-size:24px}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;margin-top:14px}.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--gold);flex:none}
@@ -103,7 +103,7 @@ details.help ol{padding-left:18px;margin:10px 0 0}details.help li{margin-bottom:
 .bar.busy .prog{display:block}
 @media(max-width:820px){.places{grid-template-columns:1fr}.r3{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.r2,.r3{grid-template-columns:1fr}.intro h2{font-size:28px}.top .who span{display:none}
- .rt thead{display:none}.rt tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line)}.rt td{border:0;padding:0}.rt .t{grid-column:1/-1;max-width:none}.rt .y{text-align:right}.rt .d{grid-column:1/-1}
+ .rt thead{display:none}.rt .td{display:block}.rt tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line)}.rt td{border:0;padding:0}.rt .t{grid-column:1/-1;max-width:none}.rt .y{text-align:right}.rt .d{grid-column:1/-1}
  .bar .wrap{flex-wrap:wrap;gap:8px 10px;padding-top:12px;padding-bottom:12px;min-height:0}.bar p{flex-basis:100%;font-size:13px}.bar p b{display:inline;margin-right:6px}.bar .btn{flex:1}}
 </style>
 </head>
@@ -155,7 +155,7 @@ details.help ol{padding-left:18px;margin:10px 0 0}details.help li{margin-bottom:
   <div class="intro"><h2>Today’s rates</h2><p>Per gram, in rupees. Enter the morning rates and publish. Yesterday’s figures move across by themselves.</p></div>
   <div class="card">
    <div class="stamp"><h3 id="today"></h3><span class="muted" id="lastup"></span></div>
-   <table class="rt"><thead><tr><th>Metal</th><th>Yesterday</th><th>Today</th><th></th></tr></thead><tbody id="rrows"></tbody></table>
+   <table class="rt"><thead><tr><th>Metal</th><th id="hy">Yesterday</th><th id="ht">Today</th><th></th></tr></thead><tbody id="rrows"></tbody></table>
    <label class="chk"><input type="checkbox" id="sample"> These are sample figures, not the showroom’s rates (shows a note on the website)</label>
   </div>
  </section>
@@ -265,18 +265,22 @@ $('#tbtn').onclick=async()=>{const id=normId($('#nid').value),name=$('#nname').v
 // ===== rates =====
 function renderRates(){const R=data.rates,now=new Date();$('#today').textContent=ist(now,{weekday:'long',day:'numeric',month:'long'});
  const up=R.updated?new Date(R.updated):null;$('#lastup').textContent=up?'Last published '+ist(up,{weekday:'short',day:'numeric',month:'short'})+', '+ist(up,{hour:'numeric',minute:'2-digit',hour12:true}):'Not published yet';
- const same=up&&istDay(up)==istDay(now);
- $('#rrows').innerHTML=METALS.map(([k,a,b])=>{const v=R[k]||[],y=same?v[1]:v[0],t=rateIn[k]??(same?v[0]:'');return`<tr><td class="m"><b>${a} ${b}</b><span>per gram</span></td><td class="y">${y?'₹'+Number(y).toLocaleString('en-IN'):'–'}</td><td class="t"><input type="number" inputmode="decimal" min="0" step="0.01" data-rate="${k}" value="${t??''}" placeholder="${v[0]||''}" aria-label="${a} ${b} today, rupees per gram"></td><td class="d" id="d-${k}"></td></tr>`}).join('');
+ const same=up&&istDay(up)==istDay(now),fd=d=>ist(d,{weekday:'short',day:'numeric',month:'short'});
+ const yd=same?(R.prevUpdated?new Date(R.prevUpdated):null):up,yl=yd?fd(yd):'',tl=fd(now);
+ $('#hy').innerHTML='Previous rates'+(yl?`<br><span style="text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink)">${yl}</span>`:'');
+ $('#ht').innerHTML=`Today<br><span style="text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink)">${tl}</span>`;
+ $('#rrows').innerHTML=METALS.map(([k,a,b])=>{const v=R[k]||[],y=same?v[1]:v[0],t=rateIn[k]??(same?v[0]:'');return`<tr><td class="m"><b>${a} ${b}</b><span>per gram</span></td><td class="y">${y?'₹'+Number(y).toLocaleString('en-IN'):'–'}${yl?`<small class="yd">${yl}</small>`:''}</td><td class="t"><input type="number" inputmode="decimal" min="0" step="0.01" data-rate="${k}" value="${t??''}" placeholder="${v[0]||''}" aria-label="${a} ${b} today, ${tl}, rupees per gram"><small class="td">Today, ${tl}</small></td><td class="d" id="d-${k}"></td></tr>`}).join('');
  $('#sample').checked=!!R.sample;
  document.querySelectorAll('[data-rate]').forEach(i=>{const k=i.dataset.rate,show=()=>{const v=R[k]||[],y=same?v[1]:v[0],t=parseFloat(i.value),d=$('#d-'+k);if(!t||!y){d.textContent='';return}const c=(t-y)/y*100;d.className='d '+(c>0?'up':c<0?'dn':'');d.textContent=(c>0?'▲ ':c<0?'▼ ':'')+Math.abs(c).toFixed(2)+'%'+(Math.abs(c)>8?'  check this':'')};show();
   i.oninput=()=>{rateIn[k]=i.value;show();setDirty(true)}});}
 $('#sample').onchange=()=>setDirty(true);
 
 function applyRates(){const R=data.rates,now=new Date(),up=R.updated?new Date(R.updated):null,same=up&&istDay(up)==istDay(now);let any=false;
+ const filled=METALS.filter(([k])=>rateIn[k]!=null&&rateIn[k]!=='');if(!same&&filled.length&&filled.length<METALS.length)throw new Error('First update of the day: enter all five rates, so none shows an old figure as today’s.');
  for(const[k,a,b]of METALS){const raw=rateIn[k];if(raw==null||raw==='')continue;const t=Number(raw);if(!(t>0))throw new Error(`Enter a price for ${a} ${b}.`);const v=R[k]||[];
   const y=same?(v[1]??v[0]):v[0];const c=y?Math.abs(t-y)/y:0;if(c>.15&&!confirm(`${a} ${b}: ₹${t.toLocaleString('en-IN')} is ${Math.round(c*100)}% away from ₹${Number(y).toLocaleString('en-IN')}. Publish it anyway?`))throw new Error('Cancelled. Check the '+a+' '+b+' rate.');
   R[k]=[t,y??t];any=true}
- if(any)R.updated=nowIso();R.sample=$('#sample').checked;}
+ if(any){if(!same&&R.updated)R.prevUpdated=R.updated;R.updated=nowIso()}R.sample=$('#sample').checked;}
 
 // ===== drops =====
 const pieceName=p=>(p.name||'').trim();
