@@ -11,7 +11,7 @@
 @font-face{font-family:Cormorant;src:url(../fonts/cormorant-italic.woff2) format('woff2');font-style:italic;font-weight:300 700;font-display:swap}
 @font-face{font-family:Inter;src:url(../fonts/inter.woff2) format('woff2');font-weight:300 700;font-display:swap}
 :root{--ink:#1c1a17;--soft:#6f6a62;--line:#e6e0d6;--bg:#faf8f4;--card:#fff;--gold:#a8814a;--gold2:#f3ebdd;--red:#a8432f;--green:#3f7a4f;--r:14px;--serif:Cormorant,Georgia,serif}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Inter,system-ui,sans-serif;padding-bottom:110px}
 button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em}
@@ -113,12 +113,17 @@ details.help ol{padding-left:18px;margin:10px 0 0}details.help li{margin-bottom:
   <img src="../images/logo.png" alt="Akash Ganga Jewellers">
   <h2>Website admin</h2>
   <p>Radha’s Atelier drops and the daily metal rates</p>
-  <label class="lab" for="key">Access key</label>
-  <input id="key" type="password" autocomplete="current-password" placeholder="github_pat_…">
+  <div id="byid"><label class="lab" for="uid">Login ID</label>
+  <input id="uid" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+  <label class="lab" for="pw" style="margin-top:14px">Password</label>
+  <input id="pw" type="password" autocomplete="current-password"></div>
+  <div id="bykey" hidden><label class="lab" for="key">Access key</label>
+  <input id="key" type="password" autocomplete="off" placeholder="github_pat_…"></div>
   <label class="chk"><input type="checkbox" id="remember" checked> Keep me signed in on this device</label>
   <div class="err" id="gerr"></div>
   <button class="btn" id="signin" style="width:100%;margin-top:8px">Sign in</button>
-  <details class="help"><summary>How to get an access key</summary>
+  <p style="margin:16px 0 0;font-size:13px"><a href="#" class="lnk" id="swap">Owner: sign in with the access key</a></p>
+  <details class="help" id="keyhelp" hidden><summary>How to get an access key</summary>
    <ol>
     <li>Sign in to GitHub with an account that has access to the website’s repository.</li>
     <li>Open <a class="lnk" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">New fine-grained token</a>.</li>
@@ -167,6 +172,18 @@ details.help ol{padding-left:18px;margin:10px 0 0}details.help li{margin-bottom:
    <label class="chk"><input type="checkbox" id="pnote"> Show the “Preview: samples” note at the bottom of Radha’s Atelier</label>
    <p class="hint">Switch this off once the real pieces, photographs and reels are in.</p>
   </div>
+  <div class="card" id="team"><span class="lab">Team logins</span>
+   <p class="muted" style="margin:0 0 14px">Each person signs in with a login ID and password. The password locks this device’s access key, so the key itself never has to be shared. Only someone signed in with the access key can add logins.</p>
+   <div id="tlist"></div>
+   <div id="tadd" class="row r2" style="margin-top:14px">
+    <div><label class="lab">Login ID</label><input type="text" id="nid" autocapitalize="none" spellcheck="false" placeholder="e.g. saanidhya"></div>
+    <div><label class="lab">Name</label><input type="text" id="nname" placeholder="Saanidhya"></div>
+    <div><label class="lab">Password</label><input type="password" id="npw" autocomplete="new-password" placeholder="At least 10 characters"></div>
+    <div><label class="lab">Password again</label><input type="password" id="npw2" autocomplete="new-password"></div>
+   </div>
+   <button class="btn ghost sm" id="tbtn" style="margin-top:14px">Add login</button>
+   <p class="hint" id="tnote"></p>
+  </div>
   <div class="card"><span class="lab">Where changes are saved</span><p class="muted" style="margin:0">Every publish saves to the website’s GitHub repository (<span id="repo2"></span>). The live website shows it within about a minute. Each publish is kept in the history, so nothing is ever lost.</p></div>
  </section>
 </main>
@@ -185,7 +202,13 @@ const METALS=[['gold24','Gold','24 carat'],['gold22','Gold','22 carat'],['gold18
 const STATES=[['next','To come'],['now','Live now'],['open','Available'],['sold','Sold']];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let KEY=null,data=null,base=null,baseSha=null,pending=new Map(),dirty=false,rateIn={};
+let KEY=null,data=null,base=null,baseSha=null,pending=new Map(),dirty=false,rateIn={},byKey=false,logins={v:1,logins:[]},loginsBase='';
+const LOGINS='admin/logins.json',ITER=600000,enc=new TextEncoder();
+const u8b=u=>b64(u),bu8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pw,salt){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function lock(secret,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await derive(pw,salt);const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(secret)));return{salt:u8b(salt),iv:u8b(iv),ct:u8b(ct)}}
+async function unlock(e,pw){const k=await derive(pw,bu8(e.salt));return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bu8(e.iv)},k,bu8(e.ct)))}
+const normId=s=>String(s||'').trim().toLowerCase();
 $('#reponame').textContent=REPO.owner+'/'+REPO.name;$('#repo2').textContent=REPO.owner+'/'+REPO.name;
 
 const toast=(t,ms=2600)=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms)};
@@ -203,23 +226,41 @@ const src=p=>pending.has(p)?pending.get(p).url:'../'+p;
 async function signIn(k,quiet){KEY=k.trim();$('#gerr').textContent='';const b=$('#signin');b.disabled=true;b.textContent='Checking…';
  try{const repo=await gh('');if(!repo.permissions||!repo.permissions.push)throw new Error('This key can read the website but cannot save to it. It needs Contents: Read and write.');
   let who='';try{const u=await gh('https://api.github.com/user');who=u.name||u.login}catch(e){}
-  if($('#remember').checked||quiet)store.set('agj-admin-key',KEY);
-  $('#whoami').textContent=who?'Signed in as '+who:'';await load();$('#gate').hidden=true;$('#app').hidden=false}
+  if($('#remember').checked||quiet){store.set('agj-admin-key',KEY);store.set('agj-admin-bykey',byKey?'1':null)}
+  const nm=byKey?who:(store.get('agj-admin-who')||e_name);$('#whoami').textContent=nm?'Signed in as '+nm:'';await load();$('#gate').hidden=true;$('#app').hidden=false}
  catch(e){KEY=null;store.set('agj-admin-key',null);$('#gate').hidden=false;$('#app').hidden=true;
-  $('#gerr').textContent=e.status==401?'That key was not accepted. Check it was copied in full, and that it has not expired.':e.status==404?'This key has no access to the website’s repository ('+REPO.owner+'/'+REPO.name+').':e.message}
+  $('#gerr').textContent=e.status==401&&!byKey?'Your login worked, but the access key behind it has expired or been removed. Ask the owner to set the logins up again.':e.status==401?'That key was not accepted. Check it was copied in full, and that it has not expired.':e.status==404?'This key has no access to the website’s repository ('+REPO.owner+'/'+REPO.name+').':e.message}
  finally{b.disabled=false;b.textContent='Sign in'}}
-$('#signin').onclick=()=>signIn($('#key').value);$('#key').onkeydown=e=>{if(e.key=='Enter')signIn($('#key').value)};
-$('#signout').onclick=e=>{e.preventDefault();if(dirty&&!confirm('You have unpublished changes. Sign out and lose them?'))return;store.set('agj-admin-key',null);location.reload()};
+let e_name='';async function signInId(){const id=normId($('#uid').value),pw=$('#pw').value;$('#gerr').textContent='';if(!id||!pw){$('#gerr').textContent='Enter your login ID and password.';return}
+ const b=$('#signin');b.disabled=true;b.textContent='Checking…';let tok=null;
+ try{const L=await fetch('logins.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():{logins:[]}).catch(()=>({logins:[]}));const e=(L.logins||[]).find(x=>x.id==id);if(e)e_name=e.name||e.id;
+  if(!e)throw new Error('No login with that ID. Check the spelling, or ask the owner to add you.');
+  try{tok=await unlock(e,pw)}catch(x){throw new Error('That password is not right.')}}
+ catch(e){$('#gerr').textContent=e.message;b.disabled=false;b.textContent='Sign in';return}
+ b.disabled=false;b.textContent='Sign in';byKey=false;store.set('agj-admin-who',e_name);signIn(tok)}
+$('#signin').onclick=()=>$('#bykey').hidden?signInId():(byKey=true,signIn($('#key').value));
+['#uid','#pw','#key'].forEach(s=>$(s).onkeydown=e=>{if(e.key=='Enter')$('#signin').click()});
+$('#swap').onclick=e=>{e.preventDefault();const k=$('#bykey').hidden;$('#bykey').hidden=!k;$('#byid').hidden=k;$('#keyhelp').hidden=!k;$('#swap').textContent=k?'Sign in with login ID and password':'Owner: sign in with the access key';$('#gerr').textContent=''};
+$('#signout').onclick=e=>{e.preventDefault();if(dirty&&!confirm('You have unpublished changes. Sign out and lose them?'))return;store.set('agj-admin-key',null);store.set('agj-admin-who',null);store.set('agj-admin-bykey',null);location.reload()};
 
 // ===== load =====
-async function load(){const f=await gh(`/contents/${DATA}?ref=${REPO.branch}`);baseSha=f.sha;base=unb64(f.content);data=JSON.parse(base);
+async function load(){try{const lf=await gh(`/contents/${LOGINS}?ref=${REPO.branch}`);loginsBase=unb64(lf.content);logins=JSON.parse(loginsBase)}catch(e){logins={v:1,logins:[]};loginsBase=JSON.stringify(logins)}
+ const f=await gh(`/contents/${DATA}?ref=${REPO.branch}`);baseSha=f.sha;base=unb64(f.content);data=JSON.parse(base);
  data.settings=data.settings||{};data.rates=data.rates||{};data.drops=data.drops||[];pending.clear();rateIn={};setDirty(false);render()}
 
 function setDirty(v){dirty=v;$('#bar').classList.toggle('on',v);if(v){$('#bart').textContent='Unpublished changes';$('#bars').textContent='Nothing is on the website until you publish.'}}
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x==b));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id=='p-'+b.dataset.tab));scrollTo(0,0)});
 
-function render(){renderRates();renderDrops();$('#pnote').checked=data.settings.previewNote!==false}
+function render(){renderRates();renderDrops();renderTeam();$('#pnote').checked=data.settings.previewNote!==false}
+function renderTeam(){const L=logins.logins||[];$('#tlist').innerHTML=L.length?L.map((l,i)=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)"><div style="flex:1"><b>${esc(l.name||l.id)}</b><div class="muted">ID: ${esc(l.id)}</div></div>${byKey?`<button class="btn danger sm" data-tr="${i}">Remove</button>`:''}</div>`).join(''):'<p class="muted" style="margin:0">No team logins yet.</p>';
+ $('#tadd').hidden=$('#tbtn').hidden=!byKey;$('#tnote').textContent=byKey?'Logins are saved when you press Publish to website.':'Sign in with the access key to add or remove logins.';
+ document.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{const l=L[+b.dataset.tr];if(!confirm('Remove the login '+l.id+'? That person will no longer be able to sign in.'))return;L.splice(+b.dataset.tr,1);setDirty(true);renderTeam()})}
+$('#tbtn').onclick=async()=>{const id=normId($('#nid').value),name=$('#nname').value.trim(),p1=$('#npw').value,p2=$('#npw2').value;
+ if(!/^[a-z0-9._-]{3,30}$/.test(id))return toast('Login ID: 3 to 30 letters or numbers, no spaces.',4200);
+ if((logins.logins||[]).some(l=>l.id==id))return toast('That login ID already exists.');
+ if(p1.length<10)return toast('Use a password of at least 10 characters.',4200);if(p1!==p2)return toast('The two passwords do not match.');
+ const b=$('#tbtn');b.disabled=true;b.textContent='Locking…';try{const e=await lock(KEY,p1);logins.logins=logins.logins||[];logins.logins.push({id,name,...e});['#nid','#nname','#npw','#npw2'].forEach(s=>$(s).value='');setDirty(true);renderTeam();toast('Login '+id+' ready. Publish to save it.')}catch(x){toast('Could not add the login: '+x.message,5000)}finally{b.disabled=false;b.textContent='Add login'}};
 
 // ===== rates =====
 function renderRates(){const R=data.rates,now=new Date();$('#today').textContent=ist(now,{weekday:'long',day:'numeric',month:'long'});
@@ -304,12 +345,12 @@ let prevV=0;async function publish(){const btn=$('#publish');let step=0;const ba
   const cur=await gh(`/contents/${DATA}?ref=${head}`);if(cur.sha!==baseSha){if(!confirm('Someone else published changes since you opened the admin. Publishing now will replace their drops and rates with yours. Continue?')){say('Not published','Reload to see the latest, then make your change again.');return}}
   prevV=data.version||0;data.version=prevV+1;data.updatedAt=nowIso();const files=[...pending.entries()].filter(([p])=>JSON.stringify(data).includes(p)),tot=files.length+3;const tick=()=>{step++;pi.style.width=Math.round(step/tot*100)+'%'};
   const tree=[];for(const[path,{blob}]of files){say('Uploading '+(path.endsWith('.mp4')?'the reel':'a photo')+'…',`${step+1} of ${files.length}`);const b=await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:b64(new Uint8Array(await blob.arrayBuffer())),encoding:'base64'})});tree.push({path,mode:'100644',type:'blob',sha:b.sha});tick()}
-  say('Saving…');tree.push({path:DATA,mode:'100644',type:'blob',content:JSON.stringify(data,null,1)});
+  say('Saving…');tree.push({path:DATA,mode:'100644',type:'blob',content:JSON.stringify(data,null,1)});const lj=JSON.stringify(logins,null,1);if(lj!==JSON.stringify(JSON.parse(loginsBase||'{}'),null,1))tree.push({path:LOGINS,mode:'100644',type:'blob',content:lj});
   const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:hc.tree.sha,tree})});tick();
-  const old=JSON.parse(base),parts=[];if(JSON.stringify(old.rates)!==JSON.stringify(data.rates))parts.push('daily rates');if(JSON.stringify(old.drops)!==JSON.stringify(data.drops))parts.push('Atelier drops');if(JSON.stringify(old.settings)!==JSON.stringify(data.settings))parts.push('settings');if(files.length)parts.push(files.length+' new file'+(files.length>1?'s':''));const msg='Admin: '+(parts.join(', ')||'update');
+  const old=JSON.parse(base),parts=[];if(JSON.stringify(old.rates)!==JSON.stringify(data.rates))parts.push('daily rates');if(JSON.stringify(old.drops)!==JSON.stringify(data.drops))parts.push('Atelier drops');if(JSON.stringify(old.settings)!==JSON.stringify(data.settings))parts.push('settings');if(JSON.stringify(logins)!==JSON.stringify(JSON.parse(loginsBase||'{}')))parts.push('team logins');if(files.length)parts.push(files.length+' new file'+(files.length>1?'s':''));const msg='Admin: '+(parts.join(', ')||'update');
   const c=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:msg,tree:t.sha,parents:[head]})});tick();
   await gh(`/git/refs/heads/${REPO.branch}`,{method:'PATCH',body:JSON.stringify({sha:c.sha})});tick();
-  base=JSON.stringify(data);const n=await gh(`/contents/${DATA}?ref=${c.sha}`);baseSha=n.sha;pending.clear();rateIn={};dirty=false;render();
+  base=JSON.stringify(data);loginsBase=JSON.stringify(logins);const n=await gh(`/contents/${DATA}?ref=${c.sha}`);baseSha=n.sha;pending.clear();rateIn={};dirty=false;render();
   bar.classList.add('on');say('Published','The website is updating…');watchLive(data.version)}
  catch(e){say('Not published',e.status==409||e.status==422?'The website changed while you were publishing. Reload and try again.':e.message);if(prevV)data.version=prevV}
  finally{btn.disabled=false;$('#discard').disabled=false;bar.classList.remove('busy');pi.style.width='0'}}
@@ -317,10 +358,10 @@ function watchLive(v){let n=0;const t0=Date.now();$('#bars').innerHTML='<span cl
  const poll=async()=>{n++;try{const r=await fetch('../'+DATA+'?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(j.version>=v){$('#bart').textContent='Live on the website';$('#bars').innerHTML=`<span class="live"><i class="dot ok"></i>Showing now · took ${Math.round((Date.now()-t0)/1000)} s</span>`;setTimeout(()=>{if(!dirty)$('#bar').classList.remove('on')},6000);return}}catch(e){}
   if(n<60)setTimeout(poll,5000);else $('#bars').textContent='Saved. The website is taking longer than usual; it will appear shortly.'};setTimeout(poll,4000)}
 $('#publish').onclick=publish;
-$('#discard').onclick=()=>{if(!confirm('Throw away all unpublished changes?'))return;data=JSON.parse(base);pending.clear();rateIn={};setDirty(false);render()};
+$('#discard').onclick=()=>{if(!confirm('Throw away all unpublished changes?'))return;data=JSON.parse(base);logins=JSON.parse(loginsBase||'{"v":1,"logins":[]}');pending.clear();rateIn={};setDirty(false);render()};
 
 // ===== start =====
-const saved=store.get('agj-admin-key');if(saved)signIn(saved,true);else $('#gate').hidden=false;
+const saved=store.get('agj-admin-key');byKey=store.get('agj-admin-bykey')=='1';if(saved)signIn(saved,true);else $('#gate').hidden=false;
 })();
 </script>
 </body>
